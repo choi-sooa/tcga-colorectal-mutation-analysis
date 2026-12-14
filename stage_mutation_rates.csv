@@ -1,0 +1,9 @@
+﻿gene,stage_group,with_recorded_mutation,without_recorded_mutation,total_patients,mutation_pct
+KRAS,I-II,121,175,296,40.88
+KRAS,III-IV,89,135,224,39.73
+APC,I-II,205,91,296,69.26
+APC,III-IV,171,53,224,76.34
+TP53,I-II,149,147,296,50.34
+TP53,III-IV,155,69,224,69.20
+PIK3CA,I-II,91,205,296,30.74
+PIK3CA,III-IV,49,175,224,21.88

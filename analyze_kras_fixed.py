@@ -1,4 +1,4 @@
-"""KRAS 아미노산 치환이 기록된 종양 표본을 단백질 위치별로 집계합니다."""
+
 import argparse
 import csv
 import re
@@ -19,12 +19,10 @@ def protein_position(label):
 
 
 def collect_samples(input_path):
-    # 위치 번호를 키로, 그 위치에서 관찰된 표본 ID의 집합(set)을 값으로 저장합니다.
     samples = defaultdict(set)
     audit = Counter()
     delimiter = ',' if input_path.suffix.lower() == '.csv' else '\t'
     with input_path.open(encoding='utf-8-sig', newline='') as source:
-        # 원본이 커도 한 줄씩 읽으므로 파일 전체를 메모리에 올리지 않습니다.
         reader = csv.DictReader(
             (line for line in source if line.strip() and not line.lstrip().startswith('#')),
             delimiter=delimiter,
@@ -63,7 +61,6 @@ def write_counts(samples, path):
 
 
 def plot_counts(csv_path, png_path):
-    # 집계 결과 CSV를 다시 읽어, 표와 그래프의 입력을 동일하게 유지합니다.
     import matplotlib
     matplotlib.use('Agg')
     import matplotlib.pyplot as plt
@@ -75,7 +72,6 @@ def plot_counts(csv_path, png_path):
     surface, ink, secondary = '#FDFDFF', '#1E2433', '#505A74'
     fig, ax = plt.subplots(figsize=(9.4, 4.8), facecolor=surface, layout='constrained')
     ax.set_facecolor(surface)
-    # 관찰된 위치를 범주로 표시해 가까운 위치의 눈금도 겹치지 않게 합니다.
     x = range(len(positions))
     bars = ax.bar(x, counts, width=0.65, color='#1751D0')
     ax.set_title('KRAS substitutions by protein position', loc='left', color=ink, fontweight='bold', pad=14)

@@ -1,62 +1,53 @@
-# TCGA 대장암 유전자 변이 분석
+# TCGA 대장암 병리 병기별 주요 유전자 변이 기록 비율 비교
 
-TCGA 대장암 연구 데이터를 활용해 **KRAS 변이가 단백질의 어느 위치에 집중되는지** 살펴보고, 분석 범위를 넓혀 **주요 유전자 4개의 변이 기록 비율이 병기 그룹별로 어떻게 다른지** 비교하는 파이썬 프로젝트입니다.
+## 1. 프로그램 목적
+- TCGA 대장암(`coadread_tcga_pan_can_atlas_2018`) 코호트에서 병리 병기 그룹(`I-II` vs `III-IV`)에 따라 주요 유전자(`KRAS`, `APC`, `TP53`, `PIK3CA`)의 변이 기록 비율이 어떻게 다르게 나타나는지 비교합니다[cite: 1].
+- 이전 KRAS 단일 아미노산 치환 위치별 종양 표본 집계와 달리, 여러 유전자를 대상으로 **고유 환자 단위**의 기록 비율을 산출합니다[cite: 1].
+- 본 분석은 기술적 비교를 목적으로 하며, 인과관계·예측·통계적 유의성을 의미하지 않고, 변이 기록 없음이 생물학적 변이 부재를 증명하지 않습니다[cite: 1].
 
-## 1차 프로그램 — KRAS 아미노산 위치별 변이 분석
+## 2. 필요한 자료
+- **실행 환경 및 라이브러리**: Python 3, `matplotlib` 패키지, 첫 데이터 다운로드 시 인터넷 연결[cite: 1]
+- **외부 데이터 출처(cBioPortal API)**:
+  - 연구: `coadread_tcga_pan_can_atlas_2018`[cite: 1]
+  - 환자 병리 병기(`AJCC_PATHOLOGIC_TUMOR_STAGE`): `/studies/coadread_tcga_pan_can_atlas_2018/clinical-data`[cite: 1]
+  - 표본-환자 연결 정보: `/studies/coadread_tcga_pan_can_atlas_2018/samples`[cite: 1]
+  - 변이 검사 대상 표본 목록: `/sample-lists/coadread_tcga_pan_can_atlas_2018_sequenced/sample-ids`[cite: 1]
+  - 유전자별 변이 기록(`KRAS` 3845, `APC` 324, `TP53` 7157, `PIK3CA` 5290): `/molecular-profiles/coadread_tcga_pan_can_atlas_2018_mutations/mutations`[cite: 1]
 
-**연구 질문:** KRAS 아미노산 치환은 단백질의 어느 위치에서 가장 많이 관찰되는가?
+## 3. 분석하는 데이터 및 최근 실행 요약
+- 변이 검사 대상: `534`개 표본 / `534`명[cite: 1]
+- 병기 그룹 분류 및 제외 기준:
+  - `I-II`: `296`명 (`I`, `IA`, `IB`, `IC`, `II`, `IIA`, `IIB`, `IIC`)[cite: 1]
+  - `III-IV`: `224`명 (`III`, `IIIA`, `IIIB`, `IIIC`, `IV`, `IVA`, `IVB`, `IVC`)[cite: 1]
+  - 제외: 병기 미확인 `14`명, 병기 그룹 충돌 `0`명[cite: 1]
+- **분모**: 해당 병기 그룹에 속하면서 변이 검사 대상인 고유 환자 수[cite: 1]
+- **분자**: 분모 환자 중 검사 대상 표본 하나 이상에서 해당 유전자 변이가 기록된 고유 환자 수(동일 환자 중복 집계 방지)[cite: 1]
 
-cBioPortal에서 받은 KRAS 변이 기록 223행을 사용했습니다. `G12D`처럼 아미노산 하나가 다른 아미노산으로 바뀐 표기에서 위치 번호를 추출하고, 같은 종양 표본에서 같은 위치가 여러 번 기록돼도 한 번만 셌습니다.
+| 유전자 | 병기 그룹 | 변이 기록 환자 / 그룹 전체 | 비율 |
+| :--- | :--- | :---: | :---: |
+| KRAS | I-II | 121 / 296 | 40.9% |
+| KRAS | III-IV | 89 / 224 | 39.7% |
+| APC | I-II | 205 / 296 | 69.3% |
+| APC | III-IV | 171 / 224 | 76.3% |
+| TP53 | I-II | 149 / 296 | 50.3% |
+| TP53 | III-IV | 155 / 224 | 69.2% |
+| PIK3CA | I-II | 91 / 296 | 30.7% |
+| PIK3CA | III-IV | 49 / 224 | 21.9% |
 
-### 주요 결과
+## 4. 입력 처리
+1. `validate_genes()`로 대상 유전자 목록(`KRAS`, `APC`, `TP53`, `PIK3CA`)을 정규화하고 유효성을 검증합니다[cite: 1].
+2. `fetch_json()`, `fetch_all_pages()`, `load_or_download()`, `get_inputs()`로 cBioPortal API에서 데이터를 받아 `tcga_stage_data/` 폴더에 JSON으로 캐시하고, 이후 실행에서는 저장된 파일을 재사용합니다[cite: 1].
+3. `stage_group()`으로 병기 문자열을 정리해 `"I-II"`, `"III-IV"`, 또는 판별 불가(`None`)로 분류합니다[cite: 1].
+4. `build_patient_groups()`와 `compare()`에서 딕셔너리로 표본 ID와 환자 ID를 연결하고, 집합(`set`)으로 중복을 제거한 뒤 병기 미확인·충돌 환자를 제외하고 유전자별·병기별 환자 수와 비율을 계산합니다[cite: 1].
+5. `test_compare()`로 가상 데이터를 이용한 단위 검증을 먼저 수행합니다[cite: 1].
 
-- KRAS 아미노산 치환이 집계된 위치는 **12곳**이었습니다.
-- **12번 위치가 141개 종양 표본**에서 관찰돼 가장 많았고, **13번 위치는 39개 표본**에서 관찰됐습니다.
-- 집계 대상 치환이 하나 이상 기록된 **216개 고유 표본 중 179개(82.9%)** 에서 12번 또는 13번 치환이 관찰됐습니다. 두 위치에 모두 해당하는 표본은 한 번만 셌으며, 82.9%는 전체 대장암 환자 중 비율이 아닙니다.
+## 5. 출력 및 결과 파일
+- **콘솔 출력**: 단위 테스트 통과 안내 및 요약 결과표 출력[cite: 1]
+- **캐시 폴더 (`tcga_stage_data/`)**: 내려받은 원본 JSON 데이터 보관[cite: 1]
+- **결과 폴더 (`tcga_stage_results/`)**:
+  - `stage_mutation_rates.csv`: 유전자별·병기 그룹별 변이 유무 환자 수, 전체 환자 수, 변이 비율(%) 표[cite: 1]
+  - `stage_mutation_rates.png`: 병기 그룹(`I-II`, `III-IV`)별 유전자 변이 기록 비율 비교 막대그래프[cite: 1]
+  - `stage_summary.txt`: 코호트 집계 기준, 제외 인원, 주의사항 및 요약 표 텍스트[cite: 1]
 
-![KRAS 아미노산 위치별 종양 표본 수](kras_positions.png)
-
-**관련 파일:** [분석 코드](analyze_kras_fixed.py) · [입력 데이터](tcga_kras_input.csv) · [결과표](kras_counts.csv) · [결과 요약](kras_summary.txt)
-
-## 2차 프로그램 — 병기 그룹별 주요 유전자 변이 비율 비교
-
-**연구 질문:** 병기 **I–II**와 **III–IV** 환자군에서 **KRAS, APC, TP53, PIK3CA**의 변이 기록 비율은 어떻게 다른가?
-
-1차에서는 **한 유전자의 위치별 종양 표본 수**를 셌고, 2차에서는 **네 유전자의 병기별 환자 비율**을 계산했습니다. 2차 분석은 단일 아미노산 치환으로 제한하지 않고, 해당 연구의 변이 자료에 기록된 변이를 사용했습니다.
-
-### 프로그램 작동 방식
-
-1. **입력:** cBioPortal에서 유전자 변이 기록, 검사 대상 표본 목록, 표본과 환자를 연결하는 정보, 환자의 병리 병기를 가져옵니다.
-2. **처리:** 표본 ID를 환자 ID에 연결하고 병기를 I–II와 III–IV로 묶습니다. 병기 그룹을 확인할 수 없는 환자는 제외하고, 한 환자에게 같은 유전자의 변이가 여러 번 기록돼도 한 명으로 셉니다.
-3. **출력:** 각 유전자와 병기 그룹별로 **변이 기록 환자 수, 비교 대상 환자 수, 변이 기록 비율**을 계산하고, CSV 결과표·PNG 그래프·TXT 요약을 저장합니다.
-
-비율의 **분모**는 해당 병기 그룹에서 변이 검사 대상이고 병기 그룹을 확인할 수 있는 전체 환자 수입니다. 해당 유전자의 변이가 기록되지 않은 검사 대상 환자도 분모에 포함했습니다. 코드는 가상 자료를 이용해 중복 기록이 한 명으로 계산되는지 확인합니다.
-
-![병기 그룹별 주요 유전자 변이 기록 비율](stage_mutation_rates.png)
-
-**관련 파일:** [주피터 노트북](tcga_stage_class.ipynb) · [결과표](stage_mutation_rates.csv) · [결과 요약](stage_summary.txt)
-
-## 실행 방법
-
-### 1차 프로그램: 명령 프롬프트에서 실행
-
-`analyze_kras_fixed.py`와 `tcga_kras_input.csv`가 있는 폴더에서 실행합니다.
-
-```bat
-py -m pip install matplotlib
-py analyze_kras_fixed.py tcga_kras_input.csv --out tcga_result
-```
-
-### 2차 프로그램: 주피터 노트북에서 실행
-
-1. `tcga_stage_class.ipynb`를 주피터에서 엽니다.
-2. 위에서부터 모든 셀을 실행합니다. 첫 실행에 인터넷이 필요하며, 데이터는 노트북이 자동으로 가져옵니다.
-3. 분석 결과는 노트북 화면과 `tcga_stage_results` 폴더에서 확인할 수 있습니다.
-
-노트북 첫 셀의 `TARGET_GENES`를 예를 들어 `["KRAS", "TP53"]`으로 바꾸고 다시 실행하면, 선택한 유전자만 비교할 수 있습니다.
-
-## 데이터 출처 및 해석 범위
-
-- **데이터 출처:** [cBioPortal — Colorectal Adenocarcinoma, TCGA PanCancer Atlas 2018](https://www.cbioportal.org/study/summary?id=coadread_tcga_pan_can_atlas_2018)
-- 변이 **기록이 없음**은 변이가 실제로 없다는 증명이 아닙니다.
-- 이 프로젝트는 공개 연구 데이터에서 관찰된 차이를 요약한 **탐색적 분석**입니다. 병기 그룹 간 차이의 통계적 유의성을 검정하거나, 특정 변이가 암의 진행을 일으킨다고 판단하는 분석은 아닙니다.
+## 6. 사용한 코드 구성
+- `tcga_stage_class.py`: 데이터 수집(`validate_genes`, `fetch_json`, `fetch_all_pages`, `load_or_download`, `get_inputs`), 병기 분류 및 코호트 비교(`stage_group`, `build_patient_groups`, `compare`), 검증(`test_compare`), 결과 저장 및 시각화(`write_outputs`, `main`)를 담은 메인 파이썬 스크립트[cite: 1]
